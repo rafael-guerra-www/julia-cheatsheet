@@ -1,6 +1,6 @@
 # Julia Code Organization Cheat Sheet
 
-One-page A3 cheat sheet covering how Julia finds and loads code:
+Cheat sheet in A4 format covering how Julia finds and loads code:
 load-path resolution, environments, Project vs Package, the module system,
 registries, package anatomy, and the Pkg REPL.
 
@@ -29,13 +29,13 @@ julia generate.jl my_sheet.md         # render any other Markdown file
 What it does:
 
 1. Parses the Markdown with Julia's built-in `Markdown` module.
-2. Wraps each `##` section in a styled, colored panel on a 2-column A3 grid.
-3. Tries font sizes from 8.0pt down to 6.0pt and keeps the largest one that fits on a single page.
+2. Wraps each `##` section in a styled, colored panel on a 2-column 2-page A4 grid.
+3. Tries font sizes from 8.0pt down to 6.0pt and keeps the largest one that fits two A4 pages.
 4. Prints the PDF via the headless browser, writing `cheatsheet.pdf`.
 
 Outputs (written next to the input file, both git-ignored):
 
-* `cheatsheet.pdf` — the one-page A3 portrait PDF
+* `cheatsheet.pdf` — the two-page A4 portrait PDF
 * `cheatsheet.html` — the intermediate HTML page, useful for quick preview in a browser
 
 To adapt the sheet, edit the `.md` file and re-run the script; the layout
