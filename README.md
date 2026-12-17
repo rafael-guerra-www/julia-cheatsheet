@@ -41,6 +41,14 @@ Outputs (written next to the input file, both git-ignored):
 To adapt the sheet, edit the `.md` file and re-run the script; the layout
 auto-fits the new content.
 
+## 📥 Download
+
+**Latest release: [v1.6](https://github.com/rafael-guerra-www/julia-cheatsheet/releases/latest)** — print duplex (flip on long edge)
+
+- [PDF (two A4 pages, duplex-printable)](https://github.com/rafael-guerra-www/julia-cheatsheet/releases/latest/download/cheatsheet.pdf)
+- [HTML (single file, browser view)](https://github.com/rafael-guerra-www/julia-cheatsheet/releases/latest/download/cheatsheet.html)
+- [SVG (quick preview)](https://github.com/rafael-guerra-www/julia-cheatsheet/releases/latest/download/cheatsheet.svg)
+
 ## Feedback
 
 Corrections and suggestions welcome via [issues](https://github.com/rafael-guerra-www/julia-cheatsheet/issues).
