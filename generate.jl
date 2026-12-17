@@ -1,4 +1,4 @@
-# generate.jl — Markdown -> styled HTML -> one-page A3 portrait PDF
+# generate.jl — Markdown -> styled HTML -> two-page A4 portrait PDF (duplex-printable)
 # Usage:  julia generate.jl [input.md]
 # Developed with assistance from Mistral AI (Vibe)
 
@@ -10,7 +10,7 @@ const SCRIPT_DIR = @__DIR__
 const INPUT = length(ARGS) >= 1 ? abspath(ARGS[1]) : joinpath(SCRIPT_DIR, "Julia_Code_Organization_Cheat_Sheet.md")
 const OUT_DIR = dirname(abspath(INPUT))
 const OPTIONS_FILE = joinpath(SCRIPT_DIR, "options.toml")
-const VERSION_TAG = "v1.5"          # bump this on each release
+const VERSION_TAG = "v1.6"          # bump this on each release
 
 const VARIANT_RE = r"<!--\s*variant:(\w+)\s*-->([\s\S]*?)<!--\s*variant:end\s*-->"
 
@@ -34,21 +34,17 @@ end
 
 function css(root_pt)
     """
-    @page  { size: A3 portrait; margin: 6mm 16mm 5mm; }
+    @page  { size: A4 portrait; margin: 8mm 10mm 8mm; }
     *      { box-sizing: border-box; }
     html   { font-size: $(root_pt)pt; }
-    body   { display: grid; grid-template-columns: 1fr 1fr;
-             align-items: start; gap: 1.4rem;
-             padding-bottom: 6mm;
+    body   { margin: 0; padding-bottom: 6mm;
              font: 1rem/1.35 "Inter","Segoe UI",Arial,sans-serif; color: #1e293b; }
-    h1     { grid-column: 1 / -1; font-size: 1.9rem; line-height: 1.1;
-             text-align: center; margin: 0; color: #0f172a; }
-
-    .panel:nth-of-type(1) { grid-column: 1 / -1; columns: 2; column-gap: 1.4rem; }
-    .panel:nth-of-type(8) { grid-column: 1 / -1; columns: 2; column-gap: 1.4rem; }
+    h1     { font-size: 1.9rem; line-height: 1.1; margin: 0 0 3mm;
+             text-align: center; margin: 0 0 1.2mm; color: #0f172a; }
 
     .panel { border: 1.5px solid #94a3b8; border-radius: 8px;
-             padding: 1.1rem; break-inside: avoid; background: #f8fafc; }
+             padding: 0.55rem 1.1rem 0.8rem; margin: 0 0 1mm; background: #f8fafc;
+             columns: 2; column-gap: 1.4rem; }  /* every panel spans the page, 2 text columns */
     .panel:nth-of-type(1) { background: #eef2ff; border-color: #818cf8; }
     .panel:nth-of-type(2) { background: #fdf4ff; border-color: #f0abfc; }
     .panel:nth-of-type(3) { background: #faf5ff; border-color: #c084fc; }
@@ -58,7 +54,8 @@ function css(root_pt)
     .panel:nth-of-type(7) { background: #fffbeb; border-color: #fbbf24; }
     .panel:nth-of-type(8) { background: #ffffff; border-color: #cbd5e1; }
 
-    .panel h2 { margin-top: 0; font-size: 1.22rem; color: #3730a3; }
+    .panel h2 { margin: 0.1rem 0 0.15rem; font-size: 1.22rem; color: #3730a3;
+                 break-after: avoid; column-span: all; }
     .panel:nth-of-type(2) h2 { color: #86198f; }
     .panel:nth-of-type(3) h2 { color: #6b21a8; }
     .panel:nth-of-type(4) h2 { color: #9d174d; }
@@ -74,13 +71,13 @@ function css(root_pt)
     p.spacer { line-height: 0.85; font-size: 0.6rem; margin: 0.1rem 0; }
 
     pre    { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px;
-             font: 0.83rem/1.3 ui-monospace,Consolas,monospace; padding: 0.47rem;
+             font: 0.77rem/1.3 ui-monospace,Consolas,monospace; padding: 0.47rem;
              white-space: pre-wrap; break-inside: avoid; }
-    code   { font-family: ui-monospace,Consolas,monospace; font-size: 0.89rem; }
+    code   { font-family: ui-monospace,Consolas,monospace; font-size: 0.83rem; }
 
     .panel:nth-of-type(4) pre { line-height: 1.15; }
     .panel:nth-of-type(7) pre:last-of-type { white-space: pre; overflow: hidden;
-             font-size: 0.72rem; line-height: 1.25; }
+             font-size: 0.67rem; line-height: 1.25; }
 
     .panel:nth-of-type(7) h3     { display: inline; }
     .panel:nth-of-type(7) h3 + p { display: inline; margin: 0 0 0 0.3rem; }
@@ -89,9 +86,8 @@ function css(root_pt)
                  padding: 0.17rem 0.32rem; break-inside: avoid; }
     hr     { display: none; }
 
-    .version { position: fixed; left: 0; right: 0; bottom: 0;
-               text-align: center; font-size: 0.78rem;
-               color: #64748b; margin: 0; }
+    .version { text-align: center; font-size: 0.78rem;   /* in flow: one stamp, end of sheet */
+               color: #64748b; margin: 1.5mm 0 0; }
     """
 end
 
@@ -104,7 +100,12 @@ end
 
 function print_pdf(browser, html_path)
     pdf_path = joinpath(OUT_DIR, "cheatsheet.pdf")
-    isfile(pdf_path) && rm(pdf_path)
+    isfile(pdf_path) && try rm(pdf_path) catch
+        # locked by a PDF viewer on Windows (EBUSY): fall back instead of aborting
+        println("cheatsheet.pdf is locked (close your PDF viewer); writing cheatsheet_tmp.pdf")
+        pdf_path = joinpath(OUT_DIR, "cheatsheet_tmp.pdf")
+        isfile(pdf_path) && rm(pdf_path)
+    end
     html_url = "file:///" * replace(html_path, "\\" => "/")
     profile_dir = joinpath(mktempdir(), "headless-profile")
     cmd = `$(browser) --headless --no-first-run --user-data-dir=$(profile_dir) --print-to-pdf=$(pdf_path) --no-pdf-header-footer $(html_url)`
@@ -189,17 +190,17 @@ function main()
         return
     end
 
-    println("Auto-fitting A3 portrait (trying 8.0pt down to 6.0pt)...")
+    println("Auto-fitting A4 portrait duplex (trying 8.0pt down to 6.0pt, target: 2 pages)...")
     for root_pt in 8.0:-0.25:6.0
         n_pages, pdf_path = print_pdf(b, write_html(header, panels, root_pt, variant_label))
         println("  root $(rpad(round(root_pt, digits=2), 5))pt -> $n_pages page(s)")
-        if n_pages == 1
-            println("OK: one-page A3 portrait at $(round(root_pt, digits=2))pt root size.")
+        if n_pages <= 2
+            println("OK: fits on $n_pages A4 portrait page(s) at $(round(root_pt, digits=2))pt root size (print duplex, flip on long edge).")
             println("wrote $pdf_path and cheatsheet.html")
             return
         end
     end
-    println("WARNING: did not fit on one page even at 6.0pt - shorten the Markdown.")
+    println("WARNING: did not fit on two pages even at 6.0pt - shorten the Markdown.")
 end
 
 main()

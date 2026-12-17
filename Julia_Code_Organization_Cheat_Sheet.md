@@ -13,7 +13,7 @@ The registry takes no part in loading: it is only consulted by Pkg operations (a
 ### Julia process example
 
 ```bash
-julia --project=@. app.jl      # '--project' sets the active environment
+julia --project=@. app.jl      # sets nearest Project.toml upward
 ```
 
 ### LOAD_PATH default stack
@@ -40,7 +40,8 @@ An **environment** is a folder with a Project.toml (Manifest optional). A global
 
 ```julia
 Pkg.activate(path)                    # explicit path
-Pkg.activate("Name"; shared=true)     # named shared env (~/.julia/environments/)
+Pkg.activate("Name"; shared=true)     # named shared env
+                                        (~/.julia/environments/)
 Pkg.activate(temp=true)               # temporary environment
 ```
 
@@ -98,13 +99,51 @@ Both have a `Project.toml`, and can have a `Manifest.toml`. What differs is thei
 ### Project (application / environment)
 
 - Defines the dependency context for running scripts and applications.
-- No package identity (name and uuid) is needed for an ordinary application environment.
-- No src/ layout or package module is required. Cannot be registered or depended on by others. Run it with:
+- No package identity (name and uuid) is needed; no src/ layout or package module. Cannot be registered or depended on by others.
+- `@main` (≥ 1.11) opts in to a `Main.main(args)` entry point.
 
-  ```bash
-  julia --project=. run.jl
-  ```
-  In-script: `Pkg.activate(@__DIR__)`; `@main` (≥ 1.11) opts in to a Main.main(args) entry point.
+Two ways to organize script-based projects — **prefer one shared environment per coherent project, not one per script.**
+
+### A. Self-contained scripts (portable, run from anywhere)
+
+```julia
+import Pkg
+Pkg.activate(@__DIR__)      # one-time setup: env in the script's folder
+Pkg.add(["Foo", "Goo"])     # writes Project.toml + Manifest.toml here
+
+# every run: activate (possibly instantiate), then just use:
+Pkg.activate(@__DIR__)
+Pkg.instantiate()           # after a clone / on a fresh machine only
+using Foo, Goo
+```
+
+- Clone + `julia analysis.jl` runs with no manual activation.
+- `Pkg.activate` uses the exact folder given — **no parent search**: a wrong path silently starts an *empty* new environment instead of failing.
+- In-script activation overrides `--project`/`JULIA_PROJECT`; guard includable scripts with `abspath(PROGRAM_FILE) == abspath(@__FILE__)`.
+- Nested script: `Pkg.activate(dirname(@__DIR__))`; `Base.current_project(@__DIR__)` finds the nearest ancestor `Project.toml`, but is undocumented Base, not Pkg's public interface.
+- Local `Distributed` workers (≥ 1.9) inherit the active project at `addprocs` time, activate *before* `addprocs`. Remote workers and separately spawned `julia` processes start fresh; pass `--project` explicitly (e.g. `exeflags`).
+
+### B. Project-oriented workflow (recommended for multi-script projects)
+
+```text
+MyProject/
+├── Project.toml   # direct deps + [compat] — commit it
+├── Manifest.toml  # resolved versions — commit it too (apps)
+├── scripts/       # analysis.jl, simulation.jl, plotting.jl
+├── data/  results/
+└── README.md      # Julia version, setup, run commands
+```
+
+- Create once at root: `cd MyProject && julia --project=.`, then in the REPL `] add Foo Goo`. This writes `Project.toml` and `Manifest.toml` in the root.
+- If Julia is already running there, use `] activate .` (or `Pkg.activate(".")`) first. The `(MyProject) pkg>` prompt confirms which environment is active.
+- Scripts with computation only: `using Foo, Goo`, no environment code inside.
+- Run: `julia --project=. scripts/analysis.jl` (`--project=@.` searches current + parent dirs, so it works from subfolders).
+- After a clone, once: `julia --project=. -e 'import Pkg; Pkg.instantiate()'`.
+- Separate setup (`add`) from execution: never `Pkg.add` on every run.
+
+&nbsp;
+
+**Why not one environment per script?** Version drift between scripts, conflicting updates, N manifests to reproduce, extra precompile caches (shared only when the dependency set is identical), and switching environments does not unload already-loaded packages. Create separate environments only for genuinely incompatible requirements.
 
 ### Package
 
@@ -201,6 +240,8 @@ MyPkg/                 # Typical package structure:
 
 ## 6. Command cheat sheet
 
+&nbsp;
+
 ### Shell
 
 ```bash
@@ -209,6 +250,9 @@ julia --project=. run.jl      # use the project in the current directory
 julia --project=@script s.jl  # env next to the script (Julia ≥ 1.11)
 JULIA_DEPOT_PATH=... julia    # CI / relocatable depot
 ```
+
+&nbsp;
+&nbsp;
 
 ### Pkg REPL
 
