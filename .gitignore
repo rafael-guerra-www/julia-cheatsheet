@@ -2,3 +2,10 @@ cheatsheet.html
 cheatsheet.pdf
 cheatsheet.svg
 *.lnk
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*~
+\#*
+.#*
