@@ -7,7 +7,7 @@ registries, package anatomy, and the Pkg REPL.
 ## Files
 
 * `Julia_Code_Organization_Cheat_Sheet.md` — the single source of truth
-* `generate.jl` — renders it to a one-page PDF (needs Julia + a Chromium-based browser)
+* `generate.jl` — renders it to a two-page PDF (needs Julia + a Chromium-based browser)
 * `cheatsheet.pdf` — not in the repo: regenerate it with `julia generate.jl`
 
 ## How to run
